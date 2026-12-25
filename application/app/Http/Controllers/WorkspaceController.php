@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\WorkspaceContext;
+use App\Services\WorkspaceInventory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -10,9 +11,9 @@ use Inertia\Response;
 
 class WorkspaceController extends Controller
 {
-    public function dashboard(Request $request, WorkspaceContext $context): Response
+    public function dashboard(Request $request, WorkspaceContext $context, WorkspaceInventory $inventory): Response
     {
-        return Inertia::render('dashboard', $context->summary($request));
+        return Inertia::render('dashboard', [...$context->summary($request), 'metrics' => $inventory->metrics($context->current($request))]);
     }
 
     public function switch(Request $request, WorkspaceContext $context): RedirectResponse
