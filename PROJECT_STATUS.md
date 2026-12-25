@@ -1,6 +1,6 @@
 # Project status
 
-Current phase: Phase 0 — local feasibility, not yet fully accepted.
+Current phase: Phase 1 — application foundation; hosted runtime and database service feasibility verified, application-level hosted connection still pending.
 
 - GitHub repository inspected: public, empty, main default, push permission shown.
 - Cloud executor: Node 24, Git available; PHP/Composer unavailable and package install lacks privileges.
@@ -12,3 +12,9 @@ Current phase: Phase 0 — local feasibility, not yet fully accepted.
 - Target plan confirmed by owner: Hostinger Unlimited shared hosting. SSH worked with a dedicated key; PHP web and explicit CLI 8.4.29, Composer 2.9.8, outbound HTTPS, JSON-RPC POST with Authorization forwarded, anonymous rejection, and GET 405 confirmed. Temporary hosted probe removed and confirmed 404. Native PDO MySQL present; database server version and actual cron run still pending. Sodium disabled by default on web and CLI; installed module loads explicitly on CLI and complete Composer non-dev platform check then passes. No persistent hosting changes made.
 - Pending: enable sodium in hPanel, confirm web runtime, database and cron verification, production OAuth/resource binding; no production deploy, DNS change, AI client claims, paid services or release tag.
 - Next: enable Sodium and verify web runtime; obtain dedicated database and cron verification before deployment; then Phase 1 foundation with maintained SDK and authorization acceptance gates.
+
+## 2026-12-26 — verification follow-up
+
+Phase 1 application foundation is present on the feature branch in `application/` (Laravel 13, PHP 8.4, React/Inertia, locked Composer and npm dependencies, closed public registration, trusted owner setup, workspace membership and access policies). Earlier Phase 0 pending items above are superseded as follows: owner-provided hPanel evidence confirms the dedicated MariaDB 12.3.4 database and a PHP 8.4.29 cron run with Sodium enabled. Hosted Laravel/PDO connection and migrations require private database configuration and remain pending. Do not assume production OAuth support or deploy publicly until the dedicated gates pass.
+
+Local complete CI command passed on PHP 8.4.29/Node 24: Composer lock synchronized without package version changes, frontend production build, formatting, PHPStan level 7, TypeScript, and 46 automated tests (185 assertions). Root phase1 CI targets an isolated MariaDB 11.4 service in addition to SQLite. Hosted MariaDB 12.3.4 application connection remains pending. Visual browser validation and production deployment are not claimed.

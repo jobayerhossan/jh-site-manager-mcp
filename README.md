@@ -1,6 +1,6 @@
 # JH Site Manager MCP
 
-Open-source website maintenance and client management, by [Jobayer Hossan](https://jobayerhossan.com). This repository currently contains a Phase 0 local transport proof of concept, not the production dashboard.
+Open-source website maintenance and client management, by [Jobayer Hossan](https://jobayerhossan.com). This repository contains the Phase 0 MCP transport experiment and the Phase 1 Laravel/React workspace foundation in `application/`. It is not yet a production MCP integration.
 
 ## Run the transport experiment
 
@@ -32,3 +32,21 @@ In a second terminal, using the same token, POST JSON-RPC to `http://127.0.0.1:8
 This experimental handler is deliberately limited to PHP's loopback CLI server and uses a temporary bearer token, not OAuth. No production data or side effects. Do not deploy it publicly.
 
 See [architecture](docs/architecture.md), [Hostinger feasibility](docs/hostinger-feasibility.md) and [status](PROJECT_STATUS.md).
+
+## Phase 1 application foundation
+
+Requirements: PHP 8.4 with Composer 2, Node.js 24 and npm, and MySQL/MariaDB for application data. Local automated tests default to an in-memory SQLite database; CI additionally exercises MariaDB. Do not run migrations against a client database.
+
+```sh
+cd application
+composer install
+cp .env.example .env
+php artisan key:generate
+npm ci
+npm run build
+composer ci:check
+```
+
+Configure the dedicated database privately in `.env` before running `php artisan migrate`. Create the first owner interactively with `php artisan site-manager:setup`; public registration is closed. Start the local app with `php artisan serve --host=127.0.0.1`. Never copy the private application directory or environment file into the public document root. Hosted deployment and OAuth integration are gated on later verification.
+
+The [Phase 1 workflow](.github/workflows/phase1.yml) validates builds, formatting, static analysis, authorization tests, and database integration. See [project status](PROJECT_STATUS.md) for verified results and outstanding gates.
