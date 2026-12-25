@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import {
+    Activity,
     ArrowRight,
     Building2,
     Globe,
@@ -113,10 +114,10 @@ export default function Dashboard({
                                 Website management
                             </h2>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Manage your live inventory. Monitoring is not
-                                yet enabled.
+                                Manage your inventory and authorize website
+                                monitoring.
                             </p>
-                            <div className="mt-5 grid gap-3 md:grid-cols-3">
+                            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 {[
                                     {
                                         title: 'Websites',
@@ -129,6 +130,12 @@ export default function Dashboard({
                                         text: 'Organize client relationships',
                                         icon: Users,
                                         href: '/modules/clients',
+                                    },
+                                    {
+                                        title: 'Monitoring',
+                                        text: 'Review uptime and incidents',
+                                        icon: Activity,
+                                        href: '/modules/uptime',
                                     },
                                     {
                                         title: 'Maintenance',
