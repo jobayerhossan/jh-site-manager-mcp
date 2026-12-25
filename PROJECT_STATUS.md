@@ -1,6 +1,6 @@
 # Project status
 
-Current phase: Phase 1 — application foundation; hosted runtime and database service feasibility verified, application-level hosted connection still pending.
+Current phase: Phase 2 — client and website inventory implemented; hosted application connection and visual verification remain pending.
 
 - GitHub repository inspected: public, empty, main default, push permission shown.
 - Cloud executor: Node 24, Git available; PHP/Composer unavailable and package install lacks privileges.
@@ -18,3 +18,10 @@ Current phase: Phase 1 — application foundation; hosted runtime and database s
 Phase 1 application foundation is present on the feature branch in `application/` (Laravel 13, PHP 8.4, React/Inertia, locked Composer and npm dependencies, closed public registration, trusted owner setup, workspace membership and access policies). Earlier Phase 0 pending items above are superseded as follows: owner-provided hPanel evidence confirms the dedicated MariaDB 12.3.4 database and a PHP 8.4.29 cron run with Sodium enabled. Hosted Laravel/PDO connection and migrations require private database configuration and remain pending. Do not assume production OAuth support or deploy publicly until the dedicated gates pass.
 
 Local complete CI command passed on PHP 8.4.29/Node 24: Composer lock synchronized without package version changes, frontend production build, formatting, PHPStan level 7, TypeScript, and 46 automated tests (185 assertions). Root phase1 CI targets an isolated MariaDB 11.4 service in addition to SQLite. Hosted MariaDB 12.3.4 application connection remains pending. Visual browser validation and production deployment are not claimed.
+
+## Phase 2 — inventory (2026-12-26)
+
+- Workspace-scoped client and website records, composite foreign-key isolation, unique normalized website base URLs per workspace, optional client assignments and status-based archiving (no permanent deletion).
+- Owner/administrator management; developer/viewer read-only, stale workspace form protection, server-side validation, paginated filters, and actual workspace dashboard metrics.
+- Explicit local/testing demo command creates a separate workspace with five fictional clients and eight reserved-domain websites, tagged as demo. No default account seeding, live checks, or remote website actions.
+- Local checks passed: 58 tests / 349 assertions, PHPStan level 7, TypeScript, formatting and production build. GitHub CI verification pending at this record. Browser visual verification, hosted Laravel connection, production OAuth and monitoring remain pending.

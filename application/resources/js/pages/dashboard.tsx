@@ -11,7 +11,16 @@ import type { WorkspaceSummary } from '@/types/workspace';
 
 export default function Dashboard({
     activeWorkspace: workspace,
-}: WorkspaceSummary) {
+    metrics,
+}: WorkspaceSummary & {
+    metrics: {
+        clients: number;
+        activeClients: number;
+        websites: number;
+        activeWebsites: number;
+        pausedWebsites: number;
+    };
+}) {
     return (
         <>
             <Head title="Overview" />
@@ -48,7 +57,38 @@ export default function Dashboard({
                                 />
                             </div>
                         </section>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Link
+                                href="/modules/clients"
+                                className="rounded-xl border bg-card p-5 hover:border-primary"
+                            >
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <Users className="size-4 text-primary" />{' '}
+                                    Active clients
+                                </div>
+                                <p className="mt-4 text-3xl font-semibold tabular-nums">
+                                    {metrics.activeClients}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {metrics.clients} total records
+                                </p>
+                            </Link>
+                            <Link
+                                href="/modules/websites"
+                                className="rounded-xl border bg-card p-5 hover:border-primary"
+                            >
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <Globe className="size-4 text-primary" />{' '}
+                                    Active websites
+                                </div>
+                                <p className="mt-4 text-3xl font-semibold tabular-nums">
+                                    {metrics.activeWebsites}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {metrics.pausedWebsites} paused ·{' '}
+                                    {metrics.websites} total
+                                </p>
+                            </Link>
                             <div className="rounded-xl border bg-card p-5">
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Users className="size-4 text-primary" />{' '}
@@ -73,8 +113,8 @@ export default function Dashboard({
                                 Website management
                             </h2>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Monitoring and client records will appear here
-                                once those modules are enabled.
+                                Manage your live inventory. Monitoring is not
+                                yet enabled.
                             </p>
                             <div className="mt-5 grid gap-3 md:grid-cols-3">
                                 {[
