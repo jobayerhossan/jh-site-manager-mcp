@@ -62,3 +62,6 @@ Source: https://modelcontextprotocol.io/specification/2026-07-28/basic/authoriza
 9: full automated security/UI/accessibility and performance QA at 1440/1280/768/390; fix regressions.
 10: target deployment build, database/cron/proxy/HTTPS probes, backup and rollback, explicit deployment approval.
 11: docs, real screenshots, case study and demos, connector ZIP, 0.1.0 release candidate. No release tag without approval.
+
+## Local dependency verification
+On 2026-12-26, an isolated Composer installation under PHP 8.4.29 successfully resolved Laravel 13.49.0, Laravel MCP 1.4.0 and Laravel Passport 13.14.0. Composer platform checks and advisory audit passed at that time. This validates local dependency compatibility, not OAuth or hosted protocol behavior. The production app will use its own committed lockfile. The existing local POC also passed its 20 wire checks and official TypeScript client under PHP 8.4.

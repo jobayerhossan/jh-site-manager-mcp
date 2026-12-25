@@ -30,3 +30,6 @@ Confirm plan and plan generation, intended domain, whether SSH is enabled, and p
 
 ## Decision
 Hostinger PHP hosting is a viable candidate, not yet proven for this account. Keep production untouched; no alternate hosting/database adopted. If verified constraints block modern Laravel or MCP, document blocker and request architecture approval.
+
+## Temporary hosting check
+The owner confirmed PHP 8.4 selected in hPanel on a temporary Hostinger site. An HTTPS request verified TLS and returned HTTP 403 at the root. README.md returned 200; poc/router.php, .env and .git/HEAD returned 403. This is a limited read-only check, not a complete security review or confirmation of web versus CLI versions. The application has not been deployed. Keep the real Laravel source, env and vendor outside public_html. Actual target plan, database version, cron constraints, web/CLI extensions and authorization forwarding remain pending.
