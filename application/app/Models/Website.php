@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -23,6 +24,18 @@ class Website extends Model
     protected function casts(): array
     {
         return ['is_demo' => 'boolean'];
+    }
+
+    /** @return HasOne<WebsiteMonitor, $this> */
+    public function monitor(): HasOne
+    {
+        return $this->hasOne(WebsiteMonitor::class);
+    }
+
+    /** @return HasOne<WebsiteCheck, $this> */
+    public function latestCheck(): HasOne
+    {
+        return $this->hasOne(WebsiteCheck::class)->latestOfMany();
     }
 
     /** @return BelongsTo<Client, $this> */

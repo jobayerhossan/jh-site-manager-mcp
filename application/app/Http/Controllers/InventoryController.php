@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Website;
 use App\Models\Workspace;
+use App\Services\Monitoring\MonitoringState;
 use App\Services\WorkspaceContext;
 use App\Services\WorkspaceInventory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -156,7 +158,13 @@ class InventoryController extends Controller
         $record = $this->inventory->websites($workspace)->findOrFail($website);
         $data = $this->websiteData($request, $workspace, $record);
         try {
-            $record->update($data);
+            DB::transaction(function () use ($workspace, $record, $data) {
+                $site = $this->inventory->websites($workspace)->lockForUpdate()->findOrFail($record->id);
+                if ($site->url !== $data['url'] || $data['status'] !== 'active') {
+                    MonitoringState::disable($site);
+                }
+                $site->update($data);
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['url' => 'This website already exists in your workspace.']);
         }

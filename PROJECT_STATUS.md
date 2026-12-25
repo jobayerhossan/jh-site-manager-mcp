@@ -1,6 +1,6 @@
 # Project status
 
-Current phase: Phase 2 — client and website inventory implemented; hosted application connection and visual verification remain pending.
+Current phase: Phase 3 — authorized website monitoring implemented; hosted application connection and visual verification remain pending.
 
 - GitHub repository inspected: public, empty, main default, push permission shown.
 - Cloud executor: Node 24, Git available; PHP/Composer unavailable and package install lacks privileges.
@@ -24,4 +24,12 @@ Local complete CI command passed on PHP 8.4.29/Node 24: Composer lock synchroniz
 - Workspace-scoped client and website records, composite foreign-key isolation, unique normalized website base URLs per workspace, optional client assignments and status-based archiving (no permanent deletion).
 - Owner/administrator management; developer/viewer read-only, stale workspace form protection, server-side validation, paginated filters, and actual workspace dashboard metrics.
 - Explicit local/testing demo command creates a separate workspace with five fictional clients and eight reserved-domain websites, tagged as demo. No default account seeding, live checks, or remote website actions.
-- Local checks passed: 58 tests / 349 assertions, PHPStan level 7, TypeScript, formatting and production build. GitHub CI verification pending at this record. Browser visual verification, hosted Laravel connection, production OAuth and monitoring remain pending.
+- Local checks passed: 58 tests / 349 assertions, PHPStan level 7, TypeScript, formatting and production build. GitHub push CI passed including MariaDB. Browser visual verification, hosted Laravel connection, production OAuth and monitoring remain pending.
+
+## Phase 3 — monitoring (2026-12-26)
+
+- Authorized opt-in on active non-demo websites; owner/administrator changes, workspace-scoped history, five-minute target interval, bounded batches and lease recovery.
+- Public DNS validation, pinned verified destination IP, same-host redirect revalidation, no downgrade or proxy, bounded responses; no response body persisted. Unknown results are distinct from confirmed up/down.
+- Uptime observations, HTTP status, response latency, observed TLS expiry, incident detection, deduplication and recovery, configuration-change stop semantics, and finite retention.
+- Local complete CI passed: 71 tests / 509 assertions, PHPStan level 7, formatting, TypeScript and production build (SQLite). GitHub CI pending at this record.
+- No live client probes, cURL real-network verification, visual browser QA, production cron changes, hosted app migration, or production OAuth verification are claimed.
