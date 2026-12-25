@@ -65,3 +65,6 @@ Source: https://modelcontextprotocol.io/specification/2026-07-28/basic/authoriza
 
 ## Local dependency verification
 On 2026-12-26, an isolated Composer installation under PHP 8.4.29 successfully resolved Laravel 13.49.0, Laravel MCP 1.4.0 and Laravel Passport 13.14.0. Composer platform checks and advisory audit passed at that time. This validates local dependency compatibility, not OAuth or hosted protocol behavior. The production app will use its own committed lockfile. The existing local POC also passed its 20 wire checks and official TypeScript client under PHP 8.4.
+
+## Maintained SDK transport proof
+The isolated Laravel 13.49.0 fixture using Laravel MCP 1.4.0 and Passport 13.14.0 successfully completed real initialize, tools/list, and tools/call using official TypeScript SDK 1.32.3; unauthenticated HTTP request was rejected by local bearer middleware. This is repeatable with tests/laravel-sdk/run.sh, executed successfully after fresh install. It is not production authentication and does not establish OAuth conformance, resource audience binding, or actual ChatGPT/Claude compatibility.
