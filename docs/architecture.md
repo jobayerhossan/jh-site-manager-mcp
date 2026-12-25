@@ -1,0 +1,64 @@
+# Technical architecture and Phase 0 decisions
+
+## Proposed deployment
+One monorepo; Laravel 13 (PHP 8.3+; prefer PHP 8.4 if hosting verifies support), React/TypeScript/Inertia, Tailwind, Lucide, accessible components, Vite-built static assets, native MySQL/MariaDB, PHP CLI cron. No separate cloud database, persistent Node, Redis or queue worker required. Final dependency versions remain gated on PHP/Composer verification and dependency resolution. The local transport experiment is intentionally standalone and does not select a final framework or SDK.
+
+```mermaid
+flowchart TD
+    B[Browser and Inertia UI] --> A[Laravel application]
+    C[ChatGPT / Claude] --> O[OAuth discovery and consent]
+    O --> M[MCP HTTP endpoint]
+    M --> P[Workspace and tool authorization]
+    B --> P
+    P --> S[Shared domain services]
+    W[WP connector outbound HTTPS] --> I[Pairing and ingestion]
+    I --> S
+    H[Hostinger Cron] --> J[Bounded database jobs]
+    J --> S
+    J --> G[Public URL validation and monitor]
+    G --> S
+    S --> D[(Native MySQL / MariaDB)]
+```
+
+## MCP package evaluation
+- Laravel MCP: framework-native routing, tool definitions, Inspector/test helpers and documented Passport integration; preferred initial candidate. Verify actual release constraints, protocol support and JSON response path. Its documented scope limitations require independent connection-specific authorization.
+- Official MCP PHP SDK (mcp/server or mcp/sdk): framework-agnostic, supports HTTP, both handshake and newer stateless protocol eras; upstream describes pre-1.0 maturity as experimental. Candidate if Laravel MCP lacks required transport or client compatibility. Pin an exact compatible release after a real Composer install and conformance run.
+- Handwritten endpoint in poc/: minimal transport exploration only; intentionally not a full implementation or substitute for a maintained SDK.
+
+Sources:
+- https://laravel.com/php/docs/mcp
+- https://laravel.com/blog/laravel-mcp-server-auth-security-best-practices
+- https://github.com/modelcontextprotocol/php-sdk
+- https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
+- https://modelcontextprotocol.io/specification/2026-07-28/changelog
+
+The experiment implements legacy handshake-era JSON responses for selected revisions (2025-03-26, 2025-06-18, 2025-11-25). The newer 2026-07-28 protocol removes the handshake, so the production integration must explicitly test both eras or document the specific working client versions. No universal compatibility claim.
+
+## Auth and data isolation
+Use Laravel session security for dashboard users, roles Owner/Admin/Developer/Viewer; require membership for every workspace-scoped query and action. Nested entities use workspace-qualified lookups and relational constraints. The application, API, MCP and cron share services, validation, authorization and audit logging. Tokens must never select a workspace from untrusted tool input.
+
+Use Laravel Passport as the initial OAuth AS candidate; verify authorization code + PKCE S256, canonical resource audience binding, exact redirect URIs, metadata discovery and challenge, revocation, expiry, refresh handling, and compatible client registration (CIMD preferred when supported, pre-registration or DCR fallback as necessary). Test actual package capabilities: do not assume Passport alone implements MCP resource indicators or all discovery endpoints. Separate grants per AI connection, bound to workspace and user; intersect role, connection, tool, client and website permissions on each call. Never pass through external tokens. Read-only by default; mutations require a separate one-time server-side approval bound to principal, canonical arguments, operation and expiry; atomic consumption and mutation with audit trail. Treat tool content as untrusted data, not privileged instructions. Production auth is a hard acceptance gate.
+Source: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+## Data and services
+- Workspaces, memberships, clients, websites; unique workspace-scoped identifiers. Use UTC and display workspace/user zone.
+- Monitoring jobs/checks/incidents/TLS/response observations; indexed time series (website_id, checked_at), finite retention, aggregation. Unknown is distinct from successful.
+- WordPress connector pairs with single-use expiring code, stores revocable site token securely, pushes approved inventory snapshots outbound over HTTPS. No privileged remote WordPress actions in 0.1.0.
+- Updates and security observations derived from actual checks; separate reported backup records, tasks and history, renewals, reports and audit logs.
+- Monitoring only approved public HTTP(S) destinations; restrict ports, validate all DNS A/AAAA before connecting, pin vetted IP with TLS hostname verification, revalidate every redirect, block private/link-local/reserved/metadata ranges incl IPv6 and IPv4-mapped addresses, disable credential forwarding, cap body, time and redirects. Reject ambiguous URL forms. No intrusive scans.
+- Cron leases use database transaction and expiry, bounded batches, retries, stale lock recovery, retention. Avoid overlap and enforce per-run time budget. No permanent service dependencies.
+- Reports snapshot verified data and qualify missing fields; PDF generated server-side after choosing compatible library. Demo fictional sites use reserved domains, monitoring disabled.
+
+## Phase gates
+0: repository/environment discovery, hosting documentation, isolated transport POC + test, actual target hosting runtime and SDK compatibility probe before foundation.
+1: framework/locked dependencies, secure initial admin, session auth, tenancy policies, CI, responsive shell. Verify cross-workspace tests first.
+2: clients/websites, real metrics and demo dataset; CRUD, filtering and tenancy tests.
+3: monitoring and scheduled jobs, SSRF/TLS/incident tests and authorized targets only.
+4: GPL-compatible WP connector pairing/sync; authorized local/test WordPress installation, revocation and replay tests.
+5: tasks, renewals, security, backups and reporting; data freshness and audit tests.
+6: maintained MCP package, OAuth discovery/consent, read tools, permissions and audit; protocol and auth conformance tests.
+7: controlled writes, approval and playground; replay/atomicity/idempotency tests.
+8: Inspector and actual ChatGPT/Claude, supported workflow instructions and evidence; ask for account assistance if required.
+9: full automated security/UI/accessibility and performance QA at 1440/1280/768/390; fix regressions.
+10: target deployment build, database/cron/proxy/HTTPS probes, backup and rollback, explicit deployment approval.
+11: docs, real screenshots, case study and demos, connector ZIP, 0.1.0 release candidate. No release tag without approval.

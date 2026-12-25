@@ -1,0 +1,1 @@
+{"name":"jh-site-manager-poc-sdk-test","private":true,"type":"module","scripts":{"test":"node smoke.mjs"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.3"}}
