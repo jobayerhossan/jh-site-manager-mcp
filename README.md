@@ -1,6 +1,6 @@
 # JH Site Manager MCP
 
-Open-source website maintenance and client management, by [Jobayer Hossan](https://jobayerhossan.com). This repository contains the Phase 0 MCP transport experiment and the Laravel/React workspace foundation, client and website inventory, and authorized monitoring in `application/`. It is not yet a production MCP integration.
+Open-source website maintenance and client management, by [Jobayer Hossan](https://jobayerhossan.com). This repository contains the Phase 0 MCP transport experiment and the Laravel/React workspace foundation, client and website inventory, authorized monitoring, WordPress connector, maintenance workflows and local MCP authorization/approval in `application/`. It is not yet a production MCP integration.
 
 ## Run the transport experiment
 
@@ -77,3 +77,27 @@ The Laravel scheduler invokes `site-manager:monitor` every minute, processing a 
 Use an every-minute schedule and keep the application outside the public document root. Do not use the placeholder path as-is. Do not run live probes on client websites without authorization. The automated tests use controlled resolver and transport fixtures; real outbound transport and production scheduler behavior are not yet verified.
 
 Monitor targets are restricted to public HTTP(S) hostnames, standard ports and the explicitly approved host. DNS answers are validated and the connection pinned; redirects are separately checked, credentials and HTTPS downgrades rejected, and responses bounded. Changing a website URL or making it inactive stops monitoring and requires renewed authorization. Observations are retained for 90 days and closed incidents for 180 days, with bounded cleanup.
+
+## Phases 4–7: connector, maintenance workflows, MCP, and controlled writes
+
+### WordPress connector
+
+The GPL-2.0-or-later plugin is under `connector/jh-site-manager-connector/`. Zip that directory for installation on an authorized WordPress test installation. Register its exact HTTPS home URL in the manager, generate a one-time pairing code in **WordPress Connections**, then enter the trusted manager HTTPS URL and code in Settings → JH Site Manager. Pairing codes expire in 10 minutes; revocable site tokens expire in 90 days. The plugin sends read-only version, plugin/theme, active status and available update inventory on manual or hourly WP-Cron sync. No inbound remote commands. Inventory is reported by the site, not independently verified. The plugin passed syntax checks and an isolated real WordPress installation/activation/inventory test using a disposable MariaDB directory and a controlled WordPress HTTP response fixture. Actual network HTTPS sync remains a separate acceptance gate.
+
+### Operations
+
+Tasks and renewals may be completed by workspace managers. Backup records are manually reported (no backup execution, restore, or verification). Update/security views qualify stale inventory (24 hours); no malware or vulnerability scans. Reports save aggregate observations and can download an A4 PDF using Dompdf with remote resources, scripting and PHP execution disabled. Activity includes operations and MCP actions.
+
+### Local MCP and OAuth test
+
+In a dedicated local database, migrate and create an owner using the existing setup command. Run only on loopback. In the local private configuration set `APP_ENV=local`, `APP_URL=http://127.0.0.1:8000` and `SITE_MANAGER_LOCAL_MCP=true`. Generate dedicated local Passport keys with `php artisan passport:keys` only if they do not already exist. Start `php artisan serve --host=127.0.0.1 --port=8000`. The public production MCP and Passport routes are deliberately disabled.
+
+Dashboard → MCP Connections can issue an eight-hour local bearer grant or pre-register a loopback OAuth public client with an exact redirect URI. The OAuth proof uses Passport authorization code + S256 PKCE, explicit consent and `mcp:use` scope. Discovery is available locally; dynamic registration is disabled. Grants are bound to the approving user, workspace and one website, not selected by tool input. For OAuth, the validated access token's client ID and user must match the grant. Local-only bearer credentials are not production OAuth. Production resource/audience binding, discovery, registration and actual ChatGPT/Claude interoperability must be completed before exposure.
+
+Tools: `get_website_overview`, `list_open_tasks`, and `complete_task`. Read tools use stored data only. Complete task changes only an internal record, requires write-enabled grant and live manager role plus a five-minute one-time approval bound to the exact task and grant; approval consumption, mutation and audit are transactional. No remote site mutation. The dashboard playground calls shared services with matching grants, not the network endpoint. Only enable on loopback, do not use a reverse proxy or tunnel.
+
+Run the official SDK smoke against an isolated disposable database:
+```sh
+npm ci --prefix tests/sdk
+python3 tests/application-sdk/smoke.py
+```

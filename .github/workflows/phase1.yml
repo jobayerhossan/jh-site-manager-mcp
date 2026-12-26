@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: curl, pdo_mysql, pdo_sqlite, sodium, mbstring
+          extensions: curl, pdo_mysql, pdo_sqlite, sodium, mbstring, dom, openssl
           tools: composer:v2
           coverage: none
       - uses: actions/setup-node@v4
@@ -42,6 +42,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: composer ci:check
+      - name: Full app official MCP SDK smoke
+        working-directory: .
+        run: |
+          npm ci --prefix tests/sdk
+          python3 tests/application-sdk/smoke.py
+      - name: WordPress connector syntax
+        working-directory: .
+        run: php -l connector/jh-site-manager-connector/jh-site-manager-connector.php
       - name: MariaDB integration tests
         env:
           APP_ENV: testing

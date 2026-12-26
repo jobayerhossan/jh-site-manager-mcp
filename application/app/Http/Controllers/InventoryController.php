@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Website;
+use App\Models\WordpressConnection;
 use App\Models\Workspace;
 use App\Services\Monitoring\MonitoringState;
 use App\Services\WorkspaceContext;
@@ -160,8 +161,9 @@ class InventoryController extends Controller
         try {
             DB::transaction(function () use ($workspace, $record, $data) {
                 $site = $this->inventory->websites($workspace)->lockForUpdate()->findOrFail($record->id);
-                if ($site->url !== $data['url'] || $data['status'] !== 'active') {
+                if ($site->url !== $data['url'] || $data['status'] !== 'active' || $site->platform !== $data['platform']) {
                     MonitoringState::disable($site);
+                    WordpressConnection::query()->where('website_id', $site->id)->delete();
                 }
                 $site->update($data);
             }, 3);
