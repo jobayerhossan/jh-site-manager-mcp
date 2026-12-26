@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Website;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -116,5 +117,46 @@ class AiAccessTest extends TestCase
         $this->rpc('tools/list', [], $token)->assertOk()->assertJsonPath('result.tools.0.name', 'get_website_overview');
         $g->update(['revoked_at' => now()]);
         $this->rpc('tools/list', [], $token)->assertForbidden();
+    }
+
+    public function test_remote_oauth_binds_resource_and_rejects_unbound_tokens(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        $this->assertNotFalse($key);
+        openssl_pkey_export($key, $private);
+        $public = openssl_pkey_get_details($key);
+        $base = 'https://manager.test';
+        $resource = $base.'/mcp';
+        config(['passport.private_key' => $private, 'passport.public_key' => $public['key'], 'site-manager.remote_mcp' => true, 'site-manager.mcp_origin' => $base, 'app.url' => $base]);
+        $this->withServerVariables(['HTTPS' => 'on', 'SERVER_PORT' => 443, 'HTTP_HOST' => 'manager.test']);
+        $redirect = 'https://claude.ai/api/mcp/auth_callback';
+        $this->post($base.'/modules/mcp-connections', ['expected_workspace_id' => $this->w->id, 'name' => 'Remote OAuth', 'website_id' => $this->site->id, 'can_write' => false, 'mode' => 'oauth', 'redirect_uri' => $redirect, 'authorized' => true])->assertRedirect();
+        $g = AiGrant::firstOrFail();
+        $this->assertSame($resource, $g->resource);
+        $verifier = str_repeat('b', 64);
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $params = ['client_id' => $g->oauth_client_id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'mcp:use', 'state' => 'remote-state', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'resource' => $resource];
+        $this->get($base.'/oauth/authorize?'.http_build_query([...$params, 'resource' => 'https://foreign.test/mcp']))->assertStatus(400);
+        $this->get($base.'/oauth/authorize?'.http_build_query($params))->assertOk();
+        $response = $this->post($base.'/oauth/authorize', ['auth_token' => session('authToken')])->assertRedirect();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+        $d = ['grant_type' => 'authorization_code', 'client_id' => $g->oauth_client_id, 'redirect_uri' => $redirect, 'code' => $query['code'], 'code_verifier' => $verifier, 'resource' => $resource];
+        $this->postJson($base.'/oauth/token', [...$d, 'resource' => 'https://foreign.test/mcp'])->assertStatus(400);
+        $issued = $this->postJson($base.'/oauth/token', $d)->assertOk();
+        $token = $issued->json('access_token');
+        $this->assertDatabaseHas('mcp_token_resources', ['ai_grant_id' => $g->id, 'resource' => $resource]);
+        $rpc = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => new \stdClass];
+        $headers = ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2025-11-25', 'Authorization' => 'Bearer '.$token];
+        $this->postJson($base.'/mcp', $rpc, $headers)->assertOk();
+        $this->postJson($base.'/oauth/token', $d)->assertStatus(400);
+        $refresh = ['grant_type' => 'refresh_token', 'client_id' => $g->oauth_client_id, 'refresh_token' => $issued->json('refresh_token'), 'resource' => $resource];
+        $this->postJson($base.'/oauth/token', [...$refresh, 'resource' => 'https://foreign.test/mcp'])->assertStatus(400);
+        $next = $this->postJson($base.'/oauth/token', $refresh)->assertOk()->json('access_token');
+        $this->assertDatabaseCount('mcp_token_resources', 2);
+        auth()->forgetGuards();
+        $this->postJson($base.'/mcp', $rpc, [...$headers, 'Authorization' => 'Bearer '.$next])->assertOk();
+        DB::table('mcp_token_resources')->delete();
+        auth()->forgetGuards();
+        $this->postJson($base.'/mcp', $rpc, [...$headers, 'Authorization' => 'Bearer '.$next])->assertUnauthorized();
     }
 }

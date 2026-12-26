@@ -20,6 +20,7 @@ export default function AiConnections({
     workspaceId,
     canManage,
     enabled,
+    remote,
     userId,
     sites,
     grants,
@@ -30,6 +31,7 @@ export default function AiConnections({
     workspaceId: number;
     canManage: boolean;
     enabled: boolean;
+    remote: boolean;
     userId: number;
     sites: { id: number; name: string }[];
     grants: Grant[];
@@ -42,8 +44,10 @@ export default function AiConnections({
         name: '',
         website_id: '',
         can_write: false,
-        mode: 'local',
-        redirect_uri: 'http://127.0.0.1:3333/callback',
+        mode: remote ? 'oauth' : 'local',
+        redirect_uri: remote
+            ? 'https://claude.ai/api/mcp/auth_callback'
+            : 'http://127.0.0.1:3333/callback',
         authorized: false,
     });
     const [task, setTask] = useState('');
@@ -89,14 +93,14 @@ export default function AiConnections({
                 MCP connections and permissions
             </h1>
             <p>
-                Local testing only. Each grant is bound to one website and user,
-                expires after eight hours, and is read-only unless explicitly
-                enabled. Production OAuth and AI client connection are gated.
+                Each grant is bound to one website and user, expires after eight
+                hours, and is read-only unless explicitly enabled. Remote
+                connections require a pre-registered OAuth client.
             </p>
             {!enabled && (
                 <p className="rounded border p-4">
-                    Local MCP is disabled. Enable only in an isolated
-                    development environment.
+                    MCP is disabled. Enable only after verification in an
+                    isolated development environment.
                 </p>
             )}
             {enabled && canManage && (
@@ -148,15 +152,15 @@ export default function AiConnections({
                                 form.setData('mode', e.target.value)
                             }
                         >
-                            <option value="local">Local test bearer</option>
-                            <option value="oauth">
-                                Local OAuth PKCE client
-                            </option>
+                            {!remote && (
+                                <option value="local">Local test bearer</option>
+                            )}
+                            <option value="oauth">OAuth PKCE client</option>
                         </select>
                     </label>
                     {form.data.mode === 'oauth' && (
                         <label>
-                            Exact loopback redirect URI
+                            Exact client redirect URI
                             <input
                                 required
                                 className="block w-full rounded border p-2"

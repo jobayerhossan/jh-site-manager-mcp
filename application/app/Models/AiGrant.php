@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * @property int $website_id
  * @property int $user_id
  * @property bool $can_write
+ * @property string|null $resource
  * @property string|null $oauth_client_id
  * @property Carbon $expires_at
  * @property Carbon|null $revoked_at
