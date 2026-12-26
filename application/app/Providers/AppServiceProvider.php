@@ -42,9 +42,10 @@ class AppServiceProvider extends ServiceProvider
                 $grant = AiGrant::query()->where('oauth_client_id', $data['client']->getKey())->where('user_id', $data['user']->getAuthIdentifier())->firstOrFail();
                 app(AiAccess::class)->validate($grant);
                 abort_unless(! McpRuntime::remote() || $grant->resource === McpRuntime::resource(), 403);
-                $site = Website::findOrFail($grant->website_id);
+                $site = $grant->site_scope === 'single' ? Website::findOrFail($grant->website_id) : null;
+                $selectedSites = $grant->site_scope === 'selected' ? app(AiAccess::class)->sites($grant)->orderBy('name')->pluck('name') : collect();
 
-                return response()->view('oauth-consent', [...$data, 'site' => $site, 'grant' => $grant]);
+                return response()->view('oauth-consent', [...$data, 'site' => $site, 'selectedSites' => $selectedSites, 'grant' => $grant]);
             });
         }
     }

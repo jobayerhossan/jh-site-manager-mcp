@@ -5,7 +5,7 @@ A custom Laravel/React workspace for freelance developers and website maintenanc
 - Manage client and website inventory within isolated workspaces.
 - Track uptime, maintenance, renewals, reported backup and security observations; export PDF reports.
 - Pair an opt-in WordPress connector for read-only inventory.
-- Connect an authorized MCP client using scoped OAuth grants, read tools and explicit, expiring confirmation for internal task completion.
+- Connect an authorized MCP client using workspace-wide, selected-site or single-site OAuth grants, paginated portfolio read tools and explicit, expiring confirmation for internal task completion.
 
 ## Demo captures
 - [Dashboard (desktop)](screenshots/dashboard-1440.png)

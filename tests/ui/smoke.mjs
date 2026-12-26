@@ -39,6 +39,23 @@ try{
    count++;
   }
  }
+ await page.setViewportSize({width:1280,height:900});
+ await page.goto(base+'/modules/mcp-connections');
+ const scope=page.getByLabel('Website access',{exact:true});
+ assert.equal(await scope.inputValue(),'all');
+ await scope.selectOption('selected');
+ await page.getByRole('group',{name:'Choose authorized websites'}).locator('input[type=checkbox]').first().check();
+ assert.equal(await page.getByRole('group',{name:'Choose authorized websites'}).locator('input:checked').count(),1);
+ await scope.selectOption('single');
+ assert.ok(await page.getByLabel('Website',{exact:true}).isVisible());
+ await scope.selectOption('all');
+ await page.getByLabel('Name',{exact:true}).fill('QA all websites');
+ await page.getByLabel(/I authorize access/).check();
+ await page.getByRole('button',{name:'Create connection',exact:true}).click();
+ await page.getByRole('heading',{name:'QA all websites',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Workspace summary',exact:true}).click();
+ await page.getByText(/"active_websites"/).waitFor();
+ console.log('PASS grant scope picker, all-website grant creation and workspace summary playground');
  assert.deepEqual(errors,[]);
  console.log('PASS',count,'responsive page checks and no runtime exceptions');
 }finally{await browser.close();}

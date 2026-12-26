@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\AiApproval;
 use App\Models\AiGrant;
+use App\Models\Client;
 use App\Models\MaintenanceRecord;
 use App\Models\User;
 use App\Models\Website;
 use App\Models\Workspace;
+use App\Services\AiAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -84,6 +86,78 @@ class AiAccessTest extends TestCase
         $this->rpc('tools/list', [], str_repeat('a', 64))->assertForbidden();
     }
 
+    public function test_workspace_scope_includes_future_sites_but_not_other_workspaces_or_archived_sites(): void
+    {
+        $g = $this->grant(true);
+        $g->update(['site_scope' => 'all', 'website_id' => null]);
+        $other = Workspace::create(['name' => 'Other agency']);
+        $other->members()->attach($this->owner, ['role' => 'owner']);
+        $foreign = Website::create(['workspace_id' => $other->id, 'name' => 'Foreign', 'url' => 'https://foreign.test', 'platform' => 'wordpress', 'status' => 'active']);
+        $future = Website::create(['workspace_id' => $this->w->id, 'name' => 'Future site', 'url' => 'https://future.test', 'platform' => 'wordpress', 'status' => 'active']);
+        $paused = Website::create(['workspace_id' => $this->w->id, 'name' => 'Paused site', 'url' => 'https://paused.test', 'platform' => 'wordpress', 'status' => 'paused']);
+        $task = MaintenanceRecord::create(['workspace_id' => $this->w->id, 'website_id' => $future->id, 'kind' => 'tasks', 'title' => 'Future task', 'status' => 'open']);
+        $foreignTask = MaintenanceRecord::create(['workspace_id' => $other->id, 'website_id' => $foreign->id, 'kind' => 'tasks', 'title' => 'Foreign task', 'status' => 'open']);
+        $access = app(AiAccess::class);
+        $this->assertSame([$this->site->id, $future->id], $access->sites($g)->orderBy('id')->pluck('id')->all());
+        $this->assertSame(2, $access->summary($g)['active_websites']);
+        $this->assertSame([$this->task->id, $task->id], array_column($access->tasks($g)['tasks'], 'id'));
+        $token = str_repeat('a', 64);
+        $r = $this->rpc('tools/call', ['name' => 'list_websites', 'arguments' => ['limit' => 1]], $token)->assertOk();
+        $res = json_decode($r->json('result.content.0.text'), true);
+        $this->assertSame($this->site->id, $res['next_after_id']);
+        $r = $this->rpc('tools/call', ['name' => 'list_websites', 'arguments' => ['after_id' => $res['next_after_id']]], $token)->assertOk();
+        $this->assertSame([$future->id], array_column(json_decode($r->json('result.content.0.text'), true)['websites'], 'id'));
+        $this->postJson('/modules/mcp-playground', ['expected_workspace_id' => $this->w->id, 'grant_id' => $g->id, 'tool' => 'overview', 'website_id' => $foreign->id])->assertForbidden();
+        $this->postJson('/modules/mcp-playground', ['expected_workspace_id' => $this->w->id, 'grant_id' => $g->id, 'tool' => 'overview', 'website_id' => $paused->id])->assertForbidden();
+        $this->post('/modules/mcp-connections/'.$g->id.'/approve', ['expected_workspace_id' => $this->w->id, 'task_id' => $foreignTask->id, 'authorized' => true])->assertNotFound();
+        $this->post('/modules/mcp-connections/'.$g->id.'/approve', ['expected_workspace_id' => $this->w->id, 'task_id' => $task->id, 'authorized' => true])->assertRedirect();
+        $a = AiApproval::firstOrFail();
+        $this->postJson('/modules/mcp-playground', ['expected_workspace_id' => $this->w->id, 'grant_id' => $g->id, 'tool' => 'complete', 'task_id' => $task->id, 'approval_id' => $a->id])->assertOk();
+        $this->assertSame('completed', $task->fresh()->status);
+        $this->assertSame('open', $foreignTask->fresh()->status);
+        $future->update(['status' => 'paused']);
+        $this->assertSame([$this->site->id], $access->sites($g)->pluck('id')->all());
+    }
+
+    public function test_selected_grants_validate_ids_and_filter_clients_tasks_and_approvals(): void
+    {
+        $other = Workspace::create(['name' => 'Other']);
+        $foreign = Website::create(['workspace_id' => $other->id, 'name' => 'Foreign', 'url' => 'https://foreign.test', 'platform' => 'wordpress', 'status' => 'active']);
+        $client = Client::create(['workspace_id' => $this->w->id, 'name' => 'Allowed', 'status' => 'active']);
+        $hidden = Client::create(['workspace_id' => $this->w->id, 'name' => 'Hidden', 'status' => 'active']);
+        $this->site->update(['client_id' => $client->id]);
+        $second = Website::create(['workspace_id' => $this->w->id, 'client_id' => $hidden->id, 'name' => 'Other site', 'url' => 'https://other.test', 'platform' => 'wordpress', 'status' => 'active']);
+        $task = MaintenanceRecord::create(['workspace_id' => $this->w->id, 'website_id' => $second->id, 'kind' => 'tasks', 'title' => 'Other task', 'status' => 'open']);
+        $payload = ['expected_workspace_id' => $this->w->id, 'name' => 'Selected', 'site_scope' => 'selected', 'selected_website_ids' => [$this->site->id, $foreign->id], 'can_write' => true, 'mode' => 'local', 'authorized' => true];
+        $this->post('/modules/mcp-connections', $payload)->assertForbidden();
+        $this->post('/modules/mcp-connections', [...$payload, 'selected_website_ids' => [$this->site->id]])->assertRedirect();
+        $g = AiGrant::firstOrFail();
+        $this->assertSame('selected', $g->site_scope);
+        $this->assertNull($g->website_id);
+        $access = app(AiAccess::class);
+        $this->assertSame([$client->id], array_column($access->listClients($g)['clients'], 'id'));
+        $this->assertSame([$this->task->id], array_column($access->tasks($g)['tasks'], 'id'));
+        $this->post('/modules/mcp-connections/'.$g->id.'/approve', ['expected_workspace_id' => $this->w->id, 'task_id' => $task->id, 'authorized' => true])->assertNotFound();
+        $this->postJson('/modules/mcp-playground', ['expected_workspace_id' => $this->w->id, 'grant_id' => $g->id, 'tool' => 'overview', 'website_id' => $second->id])->assertForbidden();
+        $this->site->update(['status' => 'paused']);
+        $this->assertSame([], $access->websites($g)['websites']);
+    }
+
+    public function test_all_grant_can_be_created_without_any_website_and_legacy_single_stays_single(): void
+    {
+        $legacy = $this->grant(false);
+        $future = Website::create(['workspace_id' => $this->w->id, 'name' => 'Future', 'url' => 'https://future.test', 'platform' => 'wordpress', 'status' => 'active']);
+        $access = app(AiAccess::class);
+        $this->assertSame([$this->site->id], $access->sites($legacy)->pluck('id')->all());
+        $this->site->update(['status' => 'paused']);
+        $future->update(['status' => 'paused']);
+        $this->post('/modules/mcp-connections', ['expected_workspace_id' => $this->w->id, 'name' => 'All', 'site_scope' => 'all', 'can_write' => false, 'mode' => 'local', 'authorized' => true])->assertRedirect();
+        $g = AiGrant::where('name', 'All')->firstOrFail();
+        $this->assertSame(0, $access->summary($g)['active_websites']);
+        $future->update(['status' => 'active']);
+        $this->assertSame([$future->id], $access->sites($g)->pluck('id')->all());
+    }
+
     public function test_local_oauth_metadata_and_registration_of_exact_client(): void
     {
         $this->getJson('/.well-known/oauth-protected-resource/mcp')->assertOk()->assertJsonPath('resource', url('/mcp'));
@@ -130,9 +204,10 @@ class AiAccessTest extends TestCase
         config(['passport.private_key' => $private, 'passport.public_key' => $public['key'], 'site-manager.remote_mcp' => true, 'site-manager.mcp_origin' => $base, 'app.url' => $base]);
         $this->withServerVariables(['HTTPS' => 'on', 'SERVER_PORT' => 443, 'HTTP_HOST' => 'manager.test']);
         $redirect = 'https://claude.ai/api/mcp/auth_callback';
-        $this->post($base.'/modules/mcp-connections', ['expected_workspace_id' => $this->w->id, 'name' => 'Remote OAuth', 'website_id' => $this->site->id, 'can_write' => false, 'mode' => 'oauth', 'redirect_uri' => $redirect, 'authorized' => true])->assertRedirect();
+        $this->post($base.'/modules/mcp-connections', ['expected_workspace_id' => $this->w->id, 'name' => 'Remote OAuth', 'site_scope' => 'all', 'can_write' => false, 'mode' => 'oauth', 'redirect_uri' => $redirect, 'authorized' => true])->assertRedirect();
         $g = AiGrant::firstOrFail();
         $this->assertSame($resource, $g->resource);
+        $this->assertSame('all', $g->site_scope);
         $verifier = str_repeat('b', 64);
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
         $params = ['client_id' => $g->oauth_client_id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'mcp:use', 'state' => 'remote-state', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'resource' => $resource];

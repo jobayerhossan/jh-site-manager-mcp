@@ -2,7 +2,9 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 type Grant = {
     id: number;
-    website_id: number;
+    website_id: number | null;
+    site_scope: 'single' | 'selected' | 'all';
+    selected_website_ids: number[] | null;
     user_id: number;
     name: string;
     can_write: boolean;
@@ -42,7 +44,9 @@ export default function AiConnections({
     const form = useForm({
         expected_workspace_id: workspaceId,
         name: '',
+        site_scope: 'all',
         website_id: '',
+        selected_website_ids: [] as number[],
         can_write: false,
         mode: remote ? 'oauth' : 'local',
         redirect_uri: remote
@@ -52,12 +56,21 @@ export default function AiConnections({
     });
     const [task, setTask] = useState('');
     const [grantId, setGrantId] = useState(0);
+    const [overviewSite, setOverviewSite] = useState<Record<number, string>>(
+        {},
+    );
+    const allowsSite = (g: Grant, id: number) =>
+        g.site_scope === 'all' ||
+        (g.site_scope === 'selected'
+            ? (g.selected_website_ids ?? []).includes(id)
+            : g.website_id === id);
     const [output, setOutput] = useState('');
     async function run(
         grant: number,
         tool: string,
         taskId?: number,
         approvalId?: number,
+        websiteId?: number,
     ) {
         try {
             const xsrf = decodeURIComponent(
@@ -79,6 +92,7 @@ export default function AiConnections({
                     tool,
                     task_id: taskId,
                     approval_id: approvalId,
+                    website_id: websiteId,
                 }),
             });
             setOutput(JSON.stringify(await r.json(), null, 2));
@@ -93,9 +107,10 @@ export default function AiConnections({
                 MCP connections and permissions
             </h1>
             <p>
-                Each grant is bound to one website and user, expires after eight
-                hours, and is read-only unless explicitly enabled. Remote
-                connections require a pre-registered OAuth client.
+                Each connection is bound to this workspace and your user,
+                expires after eight hours, and is read-only unless approved
+                writes are enabled. Select all active websites (including future
+                additions), a subset, or one website.
             </p>
             {!enabled && (
                 <p className="rounded border p-4">
@@ -126,23 +141,74 @@ export default function AiConnections({
                         />
                     </label>
                     <label>
-                        Website
+                        Website access
                         <select
-                            required
                             className="block w-full rounded border p-2"
-                            value={form.data.website_id}
+                            value={form.data.site_scope}
                             onChange={(e) =>
-                                form.setData('website_id', e.target.value)
+                                form.setData('site_scope', e.target.value)
                             }
                         >
-                            <option value="">Select</option>
-                            {sites.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                    {s.name}
-                                </option>
-                            ))}
+                            <option value="all">
+                                All active websites (including future additions)
+                            </option>
+                            <option value="selected">Selected websites</option>
+                            <option value="single">Single website</option>
                         </select>
                     </label>
+                    {form.data.site_scope === 'single' && (
+                        <label>
+                            Website
+                            <select
+                                required
+                                className="block w-full rounded border p-2"
+                                value={form.data.website_id}
+                                onChange={(e) =>
+                                    form.setData('website_id', e.target.value)
+                                }
+                            >
+                                <option value="">Select</option>
+                                {sites.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                        {s.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                    {form.data.site_scope === 'selected' && (
+                        <fieldset className="space-y-2 rounded border p-3">
+                            <legend>Choose authorized websites</legend>
+                            {sites.length === 0 && (
+                                <p>No active websites yet.</p>
+                            )}
+                            {sites.map((s) => (
+                                <label key={s.id} className="block">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.selected_website_ids.includes(
+                                            s.id,
+                                        )}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'selected_website_ids',
+                                                e.target.checked
+                                                    ? [
+                                                          ...form.data
+                                                              .selected_website_ids,
+                                                          s.id,
+                                                      ]
+                                                    : form.data.selected_website_ids.filter(
+                                                          (id) => id !== s.id,
+                                                      ),
+                                            )
+                                        }
+                                    />{' '}
+                                    {s.name}
+                                </label>
+                            ))}
+                        </fieldset>
+                    )}
                     <label>
                         Authentication
                         <select
@@ -190,7 +256,9 @@ export default function AiConnections({
                                 form.setData('authorized', e.target.checked)
                             }
                         />{' '}
-                        I authorize access to this website's management data.
+                        I authorize access to management data for this selected
+                        scope, including future active websites when All
+                        websites is selected.
                     </label>
                     {Object.values(form.errors).map((e) => (
                         <p key={e}>{e}</p>
@@ -215,8 +283,15 @@ export default function AiConnections({
                 <section key={g.id} className="space-y-3 rounded-xl border p-5">
                     <h2 className="font-semibold">{g.name}</h2>
                     <p>
-                        {sites.find((s) => s.id === g.website_id)?.name ||
-                            'Inactive website'}{' '}
+                        {g.site_scope === 'all'
+                            ? 'All active websites (including future additions)'
+                            : g.site_scope === 'selected'
+                              ? sites
+                                    .filter((s) => allowsSite(g, s.id))
+                                    .map((s) => s.name)
+                                    .join(', ') || 'No active selected websites'
+                              : sites.find((s) => s.id === g.website_id)
+                                    ?.name || 'Inactive website'}{' '}
                         · {g.can_write ? 'Approved writes' : 'Read only'} ·{' '}
                         {g.revoked_at
                             ? 'Revoked'
@@ -247,14 +322,22 @@ export default function AiConnections({
                         g.user_id === userId &&
                         !g.revoked_at && (
                             <>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     <button
                                         className="rounded border p-2"
                                         onClick={() =>
-                                            void run(g.id, 'overview')
+                                            void run(g.id, 'summary')
                                         }
                                     >
-                                        Playground: overview
+                                        Workspace summary
+                                    </button>
+                                    <button
+                                        className="rounded border p-2"
+                                        onClick={() =>
+                                            void run(g.id, 'websites')
+                                        }
+                                    >
+                                        List websites
                                     </button>
                                     <button
                                         className="rounded border p-2"
@@ -263,6 +346,53 @@ export default function AiConnections({
                                         List tasks
                                     </button>
                                 </div>
+                                <label className="block">
+                                    Website overview
+                                    <select
+                                        className="block w-full rounded border p-2"
+                                        value={
+                                            overviewSite[g.id] ??
+                                            (g.website_id
+                                                ? String(g.website_id)
+                                                : '')
+                                        }
+                                        onChange={(e) =>
+                                            setOverviewSite({
+                                                ...overviewSite,
+                                                [g.id]: e.target.value,
+                                            })
+                                        }
+                                    >
+                                        <option value="">Choose website</option>
+                                        {sites
+                                            .filter((s) => allowsSite(g, s.id))
+                                            .map((s) => (
+                                                <option key={s.id} value={s.id}>
+                                                    {s.name}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </label>
+                                <button
+                                    className="rounded border p-2 disabled:opacity-50"
+                                    disabled={
+                                        !(overviewSite[g.id] ?? g.website_id)
+                                    }
+                                    onClick={() =>
+                                        void run(
+                                            g.id,
+                                            'overview',
+                                            undefined,
+                                            undefined,
+                                            Number(
+                                                overviewSite[g.id] ??
+                                                    g.website_id,
+                                            ),
+                                        )
+                                    }
+                                >
+                                    Get website overview
+                                </button>
                                 {g.can_write && (
                                     <>
                                         <label>
@@ -281,17 +411,24 @@ export default function AiConnections({
                                                     Choose task
                                                 </option>
                                                 {tasks
-                                                    .filter(
-                                                        (t) =>
-                                                            t.website_id ===
-                                                            g.website_id,
+                                                    .filter((t) =>
+                                                        allowsSite(
+                                                            g,
+                                                            t.website_id,
+                                                        ),
                                                     )
                                                     .map((t) => (
                                                         <option
                                                             key={t.id}
                                                             value={t.id}
                                                         >
-                                                            {t.title}
+                                                            {sites.find(
+                                                                (s) =>
+                                                                    s.id ===
+                                                                    t.website_id,
+                                                            )?.name ||
+                                                                'Website'}{' '}
+                                                            — {t.title}
                                                         </option>
                                                     ))}
                                             </select>
