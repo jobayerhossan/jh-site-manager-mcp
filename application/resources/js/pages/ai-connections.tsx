@@ -144,6 +144,7 @@ export default function AiConnections({
                         Website access
                         <select
                             className="block w-full rounded border p-2"
+                            aria-label="Website access"
                             value={form.data.site_scope}
                             onChange={(e) =>
                                 form.setData('site_scope', e.target.value)
@@ -162,6 +163,7 @@ export default function AiConnections({
                             <select
                                 required
                                 className="block w-full rounded border p-2"
+                                aria-label="Website"
                                 value={form.data.website_id}
                                 onChange={(e) =>
                                     form.setData('website_id', e.target.value)
