@@ -2,6 +2,8 @@
 
 return [
     'local_mcp' => env('SITE_MANAGER_LOCAL_MCP', false),
+    'remote_mcp' => env('SITE_MANAGER_REMOTE_MCP', false),
+    'mcp_origin' => env('SITE_MANAGER_MCP_ORIGIN'),
     'modules' => [
         'websites' => 'Websites',
         'clients' => 'Clients',

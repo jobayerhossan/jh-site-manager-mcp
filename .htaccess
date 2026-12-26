@@ -1,0 +1,7 @@
+# Hostinger Git checkout: do not serve repository files or secrets.
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^(?:\.|application(?:/|$)|connector(?:/|$)|deploy(?:/|$)|docs(?:/|$)|poc(?:/|$)|tests(?:/|$)|README\.md$|PROJECT_STATUS\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|SECURITY\.md$|LICENSE$) - [F,L,NC]
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ index.php [L,QSA]

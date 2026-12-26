@@ -9,6 +9,7 @@ use App\Models\Website;
 use App\Models\Workspace;
 use App\Models\WorkspaceAudit;
 use App\Services\AiAccess;
+use App\Services\McpRuntime;
 use App\Services\WorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,7 @@ class AiConnectionController extends Controller
         abort_if($w === null, 403);
         Gate::authorize($write ? 'manage' : 'view', $w);
         if ($write) {
-            abort_unless(app()->environment('local', 'testing') && config('site-manager.local_mcp'), 404);
+            abort_unless(McpRuntime::enabled(), 404);
             $d = $r->validate(['expected_workspace_id' => 'required|integer']);
             abort_unless((int) $d['expected_workspace_id'] === $w->id, 409);
         }
@@ -39,7 +40,7 @@ class AiConnectionController extends Controller
     {
         $w = $this->workspace($r, $context);
 
-        return Inertia::render('ai-connections', ['workspaceId' => $w->id, 'canManage' => Gate::allows('manage', $w), 'enabled' => app()->environment('local', 'testing') && config('site-manager.local_mcp'), 'userId' => $r->user()->id, 'sites' => Website::query()->where('workspace_id', $w->id)->where('status', 'active')->get(['id', 'name']), 'grants' => AiGrant::query()->where('workspace_id', $w->id)->latest()->limit(100)->get(), 'tasks' => MaintenanceRecord::query()->where('workspace_id', $w->id)->where('kind', 'tasks')->where('status', 'open')->limit(100)->get(['id', 'website_id', 'title']), 'approvals' => AiApproval::query()->whereIn('ai_grant_id', AiGrant::query()->where('workspace_id', $w->id)->where('user_id', $r->user()->id)->select('id'))->whereNull('consumed_at')->where('expires_at', '>', now())->limit(100)->get(), 'newGrant' => $r->session()->pull('ai_new_grant')]);
+        return Inertia::render('ai-connections', ['workspaceId' => $w->id, 'canManage' => Gate::allows('manage', $w), 'enabled' => McpRuntime::enabled(), 'remote' => McpRuntime::remote(), 'userId' => $r->user()->id, 'sites' => Website::query()->where('workspace_id', $w->id)->where('status', 'active')->get(['id', 'name']), 'grants' => AiGrant::query()->where('workspace_id', $w->id)->latest()->limit(100)->get(), 'tasks' => MaintenanceRecord::query()->where('workspace_id', $w->id)->where('kind', 'tasks')->where('status', 'open')->limit(100)->get(['id', 'website_id', 'title']), 'approvals' => AiApproval::query()->whereIn('ai_grant_id', AiGrant::query()->where('workspace_id', $w->id)->where('user_id', $r->user()->id)->select('id'))->whereNull('consumed_at')->where('expires_at', '>', now())->limit(100)->get(), 'newGrant' => $r->session()->pull('ai_new_grant')]);
     }
 
     public function create(Request $r, WorkspaceContext $context, ClientRepository $clients): RedirectResponse
@@ -52,14 +53,14 @@ class AiConnectionController extends Controller
         DB::transaction(function () use ($r, $w, $d, $clients, &$token, &$clientId) {
             if ($d['mode'] === 'oauth') {
                 $uri = $d['redirect_uri'];
-                $parts = parse_url($uri);
-                abort_unless(is_array($parts) && in_array($parts['host'] ?? '', ['127.0.0.1', 'localhost'], true) && ($parts['scheme'] ?? null) === 'http' && ! isset($parts['user']) && ! isset($parts['pass']) && ! isset($parts['fragment']), 422);
+                abort_unless(McpRuntime::redirectAllowed($uri), 422);
                 $client = $clients->createAuthorizationCodeGrantClient($d['name'], [$uri], false, $r->user());
                 $clientId = (string) $client->getKey();
             } else {
+                abort_unless(McpRuntime::local(), 422);
                 $token = bin2hex(random_bytes(32));
             }
-            $g = AiGrant::create(['workspace_id' => $w->id, 'website_id' => $d['website_id'], 'user_id' => $r->user()->id, 'name' => $d['name'], 'token_hash' => $token === null ? null : hash('sha256', $token), 'oauth_client_id' => $clientId, 'can_write' => $d['can_write'], 'expires_at' => now()->addHours(8)]);
+            $g = AiGrant::create(['workspace_id' => $w->id, 'website_id' => $d['website_id'], 'user_id' => $r->user()->id, 'name' => $d['name'], 'token_hash' => $token === null ? null : hash('sha256', $token), 'oauth_client_id' => $clientId, 'resource' => McpRuntime::remote() ? McpRuntime::resource() : null, 'can_write' => $d['can_write'], 'expires_at' => now()->addHours(8)]);
             WorkspaceAudit::record($w->id, $r->user()->id, 'mcp.grant.create', $g->id);
         }, 3);
         $r->session()->flash('ai_new_grant', ['token' => $token, 'clientId' => $clientId]);
