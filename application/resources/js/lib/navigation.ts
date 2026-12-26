@@ -33,6 +33,11 @@ export const navigationGroups: { label: string; items: NavItem[] }[] = [
                 href: '/modules/uptime',
                 icon: Activity,
             },
+            {
+                title: 'WordPress Connections',
+                href: '/modules/wordpress',
+                icon: Plug,
+            },
             { title: 'Updates', href: '/modules/updates', icon: Wrench },
             { title: 'Security', href: '/modules/security', icon: ShieldCheck },
             {

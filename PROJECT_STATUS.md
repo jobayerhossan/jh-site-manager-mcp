@@ -1,6 +1,6 @@
 # Project status
 
-Current phase: Phase 3 — authorized website monitoring implemented; hosted application connection and visual verification remain pending.
+Current phase: Phases 4–7 — connector, operations, local MCP/OAuth and internal approval workflow implemented; real-network WordPress sync, production OAuth and hosted deployment gates remain pending.
 
 - GitHub repository inspected: public, empty, main default, push permission shown.
 - Cloud executor: Node 24, Git available; PHP/Composer unavailable and package install lacks privileges.
@@ -31,5 +31,13 @@ Local complete CI command passed on PHP 8.4.29/Node 24: Composer lock synchroniz
 - Authorized opt-in on active non-demo websites; owner/administrator changes, workspace-scoped history, five-minute target interval, bounded batches and lease recovery.
 - Public DNS validation, pinned verified destination IP, same-host redirect revalidation, no downgrade or proxy, bounded responses; no response body persisted. Unknown results are distinct from confirmed up/down.
 - Uptime observations, HTTP status, response latency, observed TLS expiry, incident detection, deduplication and recovery, configuration-change stop semantics, and finite retention.
-- Local complete CI passed: 71 tests / 509 assertions, PHPStan level 7, formatting, TypeScript and production build (SQLite). GitHub CI pending at this record.
+- Local complete CI passed: 71 tests / 509 assertions, PHPStan level 7, formatting, TypeScript and production build (SQLite). GitHub push CI passed including isolated MariaDB integration.
 - No live client probes, cURL real-network verification, visual browser QA, production cron changes, hosted app migration, or production OAuth verification are claimed.
+
+## Phases 4–7 — combined branch (2026-12-26)
+
+- Phase 4: GPL connector source, exact-site opt-in, hashed expiring one-use pairing codes and site tokens, snapshot ingestion with replay rejection and revocation; local API tests, plugin syntax check, and a real isolated WordPress installation/activation/inventory test using a disposable MariaDB instance and mocked outbound HTTP response. Real-network HTTPS sync remains unverified.
+- Phase 5: scoped tasks, renewal records, reported backups, inventory-based updates and security observations, saved aggregate reports with actual Dompdf PDF output, operations audit. Data is explicitly reported or sampled, not a vulnerability or restore test.
+- Phase 6: maintained Laravel MCP server with read tools, explicit website/user/workspace grants, local Passport consent, pre-registered public OAuth client, discovery and PKCE exchange tested with ephemeral RSA keys; no dynamic registration. Local-only HTTP SDK roundtrip succeeded using an isolated temporary SQLite database. Production resource binding and actual ChatGPT/Claude compatibility remain unverified, so production MCP/Passport routes are disabled.
+- Phase 7: write-enabled grant is explicit; exact task completion approval expires in five minutes and is consumed atomically with the internal mutation and audit. Replays denied; dashboard playground uses the same domain services. No remote WordPress mutation or automatic AI actions.
+- Local suite: 79 tests / 577 assertions; production build, formatting, PHPStan level 7 and TypeScript passed. Dompdf 3.1.6 locked; Composer install reports no advisory findings. GitHub CI pending at this record. No production changes or visual browser verification.

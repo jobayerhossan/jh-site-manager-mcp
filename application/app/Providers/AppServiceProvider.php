@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\AiGrant;
+use App\Models\Website;
+use App\Services\AiAccess;
 use App\Services\Monitoring\CurlTransport;
 use App\Services\Monitoring\HttpTransport;
 use Carbon\CarbonImmutable;
@@ -9,6 +12,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(HttpTransport::class, CurlTransport::class);
+        if (! $this->app->environment('local', 'testing')) {
+            Passport::ignoreRoutes();
+        }
     }
 
     /**
@@ -26,6 +33,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        if ($this->app->environment('local', 'testing')) {
+            Passport::tokensExpireIn(now()->addHours(8));
+            Passport::refreshTokensExpireIn(now()->addHours(8));
+            Passport::authorizationView(function (array $data) {
+                abort_unless(config('site-manager.local_mcp'), 404);
+                $grant = AiGrant::query()->where('oauth_client_id', $data['client']->getKey())->where('user_id', $data['user']->getAuthIdentifier())->firstOrFail();
+                app(AiAccess::class)->validate($grant);
+                $site = Website::findOrFail($grant->website_id);
+
+                return response()->view('oauth-consent', [...$data, 'site' => $site, 'grant' => $grant]);
+            });
+        }
     }
 
     /**

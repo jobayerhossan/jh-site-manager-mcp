@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'local_mcp' => env('SITE_MANAGER_LOCAL_MCP', false),
     'modules' => [
         'websites' => 'Websites',
         'clients' => 'Clients',
