@@ -2,6 +2,8 @@
 Options -Indexes
 DirectoryIndex index.php
 RewriteEngine On
+# OAuth discovery is a routed public protocol endpoint, not a filesystem path.
+RewriteRule ^\.well-known/(?:oauth-authorization-server|oauth-protected-resource(?:/mcp)?)$ index.php [L,QSA]
 RewriteRule ^(?:\.|application(?:/|$)|connector(?:/|$)|deploy(?:/|$)|docs(?:/|$)|poc(?:/|$)|tests(?:/|$)|README\.md$|PROJECT_STATUS\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|SECURITY\.md$|LICENSE$) - [F,L,NC]
 RewriteRule ^index\.php$ - [L]
 RewriteRule ^ index.php [L,QSA]
