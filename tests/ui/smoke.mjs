@@ -32,7 +32,7 @@ try{
    if(width===1440&&process.env.JH_AXE_SCRIPT){
     await page.addScriptTag({path:process.env.JH_AXE_SCRIPT});
     const result=await page.evaluate(async()=>await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
-    console.log('AXE',path,JSON.stringify(result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))));
+    console.log('AXE',path,JSON.stringify(result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))));
    }
    if(width===1440||width===390)await page.screenshot({path:output+'/'+path.replaceAll('/','_').slice(1)+'-'+width+'.png',fullPage:true});
    console.log('PASS',width,path,Date.now()-started+'ms',data.heading);
